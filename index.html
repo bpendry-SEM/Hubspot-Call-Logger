@@ -1,0 +1,446 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Call Log">
+<title>HubSpot Call Logger</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+    background: #0f0f0f;
+    color: #fff;
+    min-height: 100vh;
+    padding: env(safe-area-inset-top, 44px) 20px env(safe-area-inset-bottom, 20px);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .screen { display: none; flex-direction: column; flex: 1; }
+  .screen.active { display: flex; }
+
+  h1 { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+  .subtitle { color: #888; font-size: 14px; margin-bottom: 24px; }
+
+  /* Tabs */
+  .tabs { display: flex; background: #1c1c1e; border-radius: 12px; padding: 4px; margin-bottom: 24px; }
+  .tab {
+    flex: 1; padding: 8px; text-align: center; font-size: 14px; font-weight: 600;
+    border-radius: 9px; cursor: pointer; color: #888; transition: all 0.2s;
+  }
+  .tab.active { background: #2c2c2e; color: #fff; }
+
+  label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: block; }
+  input, textarea, select {
+    width: 100%; background: #1c1c1e; border: 1px solid #2c2c2e;
+    border-radius: 12px; color: #fff; font-size: 16px;
+    padding: 14px 16px; margin-bottom: 18px; outline: none; -webkit-appearance: none;
+  }
+  input:focus, textarea:focus { border-color: #0a84ff; }
+  textarea { resize: none; height: 80px; }
+
+  .btn {
+    width: 100%; padding: 16px; border-radius: 14px;
+    font-size: 17px; font-weight: 600; border: none; cursor: pointer; transition: opacity 0.15s;
+  }
+  .btn:active { opacity: 0.75; }
+  .btn-primary { background: #0a84ff; color: #fff; }
+  .btn-secondary { background: #1c1c1e; color: #0a84ff; margin-bottom: 12px; }
+  .btn-success { background: #30d158; color: #fff; }
+
+  .field-group { margin-bottom: 4px; }
+  .row { display: flex; gap: 12px; }
+  .row .field-group { flex: 1; }
+
+  /* Toggle button groups */
+  .toggle-group { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+  .tog {
+    flex: 1; min-width: calc(33% - 8px); padding: 10px 6px;
+    border-radius: 12px; border: 1px solid #2c2c2e; background: #1c1c1e;
+    color: #888; font-size: 13px; font-weight: 600; cursor: pointer;
+    text-align: center; transition: all 0.15s;
+  }
+  .tog.selected { background: #0a84ff22; border-color: #0a84ff; color: #0a84ff; }
+  .tog.selected.green { background: #30d15822; border-color: #30d158; color: #30d158; }
+  .tog.selected.orange { background: #ff9f0a22; border-color: #ff9f0a; color: #ff9f0a; }
+  .tog.selected.red { background: #ff453a22; border-color: #ff453a; color: #ff453a; }
+
+  /* Contact card */
+  .contact-card {
+    background: #1c1c1e; border: 1px solid #2c2c2e;
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 18px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .contact-avatar {
+    width: 42px; height: 42px; border-radius: 50%; background: #0a84ff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 16px; flex-shrink: 0;
+  }
+  .contact-name { font-weight: 600; font-size: 16px; }
+  .contact-sub { color: #888; font-size: 13px; margin-top: 2px; }
+
+  /* Status box */
+  .status-box {
+    background: #1c1c1e; border-radius: 12px;
+    padding: 16px; text-align: center; margin-top: 12px;
+  }
+  .status-icon { font-size: 40px; margin-bottom: 8px; }
+  .status-title { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+  .status-msg { font-size: 15px; color: #888; }
+  .spinner {
+    width: 32px; height: 32px; border: 3px solid #2c2c2e;
+    border-top-color: #0a84ff; border-radius: 50%;
+    animation: spin 0.8s linear infinite; margin: 0 auto 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .not-found-msg { color: #ff9f0a; font-size: 13px; margin-bottom: 12px; text-align: center; }
+  .settings-link { color: #0a84ff; font-size: 14px; text-align: center; margin-top: 16px; cursor: pointer; }
+
+  /* Recent calls list */
+  .recent-list { flex: 1; overflow-y: auto; }
+  .recent-item {
+    background: #1c1c1e; border: 1px solid #2c2c2e; border-radius: 12px;
+    padding: 14px 16px; margin-bottom: 10px; display: flex;
+    align-items: center; gap: 12px; cursor: pointer; transition: opacity 0.15s;
+  }
+  .recent-item:active { opacity: 0.7; }
+  .recent-icon { font-size: 22px; flex-shrink: 0; width: 36px; text-align: center; }
+  .recent-name { font-weight: 600; font-size: 15px; }
+  .recent-meta { color: #888; font-size: 12px; margin-top: 2px; }
+  .recent-disp {
+    margin-left: auto; font-size: 11px; font-weight: 600;
+    padding: 4px 8px; border-radius: 8px; flex-shrink: 0;
+  }
+  .disp-connected { background: #30d15822; color: #30d158; }
+  .disp-voicemail { background: #ff9f0a22; color: #ff9f0a; }
+  .disp-no-answer { background: #ff453a22; color: #ff453a; }
+  .disp-other { background: #2c2c2e; color: #888; }
+  .empty-state { text-align: center; color: #888; margin-top: 60px; font-size: 15px; }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<!-- SETUP SCREEN -->
+<div class="screen active" id="setupScreen">
+  <h1>📞 Call Logger</h1>
+  <p class="subtitle">Connect to HubSpot to get started</p>
+  <div class="field-group">
+    <label>HubSpot Private App Token</label>
+    <input type="password" id="apiToken" placeholder="pat-na1-xxxxxxxx..." />
+  </div>
+  <p style="color:#888; font-size:13px; margin-top:-12px; margin-bottom:18px;">
+    In HubSpot: Settings → Integrations → Private Apps → Create. Add scopes for contacts (read) and calls (write).
+  </p>
+  <button class="btn btn-primary" onclick="saveToken()">Save & Continue</button>
+</div>
+
+<!-- MAIN SCREEN -->
+<div class="screen" id="mainScreen">
+  <h1>📞 Call Logger</h1>
+  <p class="subtitle" id="todayDate"></p>
+
+  <div class="tabs">
+    <div class="tab active" id="tab-log" onclick="switchTab('log')">Log Call</div>
+    <div class="tab" id="tab-recent" onclick="switchTab('recent')">Recent</div>
+  </div>
+
+  <!-- LOG TAB -->
+  <div id="tabLog">
+    <div class="field-group">
+      <label>Phone Number</label>
+      <input type="tel" id="phoneInput" placeholder="+1 (555) 000-0000" oninput="resetContact()" />
+    </div>
+    <button class="btn btn-secondary" onclick="lookupContact()">🔍 Find in HubSpot</button>
+
+    <div id="contactCard" style="display:none;"></div>
+    <p class="not-found-msg" id="notFoundMsg" style="display:none;">Contact not found — call will be logged without a contact link.</p>
+
+    <div class="field-group">
+      <label>Direction</label>
+      <div class="toggle-group">
+        <div class="tog selected" id="dir-OUTBOUND" onclick="setDir('OUTBOUND')">📤 Outbound</div>
+        <div class="tog" id="dir-INBOUND" onclick="setDir('INBOUND')">📥 Inbound</div>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label>Disposition</label>
+      <div class="toggle-group">
+        <div class="tog selected green" id="disp-CONNECTED" onclick="setDisp('CONNECTED')">✅ Connected</div>
+        <div class="tog" id="disp-VOICEMAIL" onclick="setDisp('VOICEMAIL')">📨 Voicemail</div>
+        <div class="tog" id="disp-NO_ANSWER" onclick="setDisp('NO_ANSWER')">❌ No Answer</div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field-group">
+        <label>Minutes</label>
+        <input type="number" id="durationMin" placeholder="5" min="0" />
+      </div>
+      <div class="field-group">
+        <label>Seconds</label>
+        <input type="number" id="durationSec" placeholder="30" min="0" max="59" />
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label>Notes</label>
+      <textarea id="callNotes" placeholder="What was discussed..."></textarea>
+    </div>
+
+    <button class="btn btn-success" onclick="logCall()">✅ Log Call to HubSpot</button>
+    <p class="settings-link" onclick="showSetup()">⚙️ Change API Token</p>
+    <div class="status-box" id="statusBox" style="display:none;"></div>
+  </div>
+
+  <!-- RECENT TAB -->
+  <div id="tabRecent" style="display:none; flex:1; flex-direction:column;">
+    <div class="recent-list" id="recentList"></div>
+  </div>
+</div>
+
+<script>
+  const TOKEN_KEY = 'hs_token';
+  const HISTORY_KEY = 'hs_call_history';
+  let foundContactId = null;
+  let foundContactName = null;
+  let callDirection = 'OUTBOUND';
+  let callDisposition = 'CONNECTED';
+
+  const dispColors = {
+    CONNECTED: 'connected',
+    VOICEMAIL: 'voicemail',
+    NO_ANSWER: 'no-answer'
+  };
+  const dispLabels = { CONNECTED: '✅ Connected', VOICEMAIL: '📨 Voicemail', NO_ANSWER: '❌ No Answer' };
+  const dispTogClass = { CONNECTED: 'green', VOICEMAIL: 'orange', NO_ANSWER: 'red' };
+
+  window.onload = () => {
+    document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric'});
+    if (localStorage.getItem(TOKEN_KEY)) showMain();
+  };
+
+  function saveToken() {
+    const t = document.getElementById('apiToken').value.trim();
+    if (!t) return alert('Please enter your API token.');
+    localStorage.setItem(TOKEN_KEY, t);
+    showMain();
+  }
+
+  function showMain() {
+    document.getElementById('setupScreen').classList.remove('active');
+    document.getElementById('mainScreen').classList.add('active');
+  }
+
+  function showSetup() {
+    document.getElementById('mainScreen').classList.remove('active');
+    document.getElementById('setupScreen').classList.add('active');
+    document.getElementById('apiToken').value = localStorage.getItem(TOKEN_KEY) || '';
+  }
+
+  function switchTab(t) {
+    document.getElementById('tab-log').classList.toggle('active', t === 'log');
+    document.getElementById('tab-recent').classList.toggle('active', t === 'recent');
+    document.getElementById('tabLog').style.display = t === 'log' ? 'block' : 'none';
+    document.getElementById('tabRecent').style.display = t === 'recent' ? 'flex' : 'none';
+    if (t === 'recent') renderRecent();
+  }
+
+  function setDir(d) {
+    callDirection = d;
+    ['OUTBOUND','INBOUND'].forEach(k => {
+      document.getElementById('dir-'+k).classList.toggle('selected', k === d);
+    });
+  }
+
+  function setDisp(d) {
+    callDisposition = d;
+    ['CONNECTED','VOICEMAIL','NO_ANSWER'].forEach(k => {
+      const el = document.getElementById('disp-'+k);
+      el.classList.remove('selected','green','orange','red');
+      if (k === d) { el.classList.add('selected', dispTogClass[k]); }
+    });
+  }
+
+  function resetContact() {
+    foundContactId = null; foundContactName = null;
+    document.getElementById('contactCard').style.display = 'none';
+    document.getElementById('notFoundMsg').style.display = 'none';
+  }
+
+  async function lookupContact() {
+    const phone = document.getElementById('phoneInput').value.trim();
+    if (!phone) return alert('Enter a phone number first.');
+    const token = localStorage.getItem(TOKEN_KEY);
+    showStatus('searching');
+    try {
+      const res = await fetch('https://api.hubapi.com/crm/v3/objects/contacts/search', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filterGroups: [{ filters: [{ propertyName: 'phone', operator: 'EQ', value: phone }] }],
+          properties: ['firstname', 'lastname', 'phone', 'email']
+        })
+      });
+      const data = await res.json();
+      hideStatus();
+      if (data.results && data.results.length > 0) {
+        const c = data.results[0];
+        foundContactId = c.id;
+        const fn = c.properties.firstname || '';
+        const ln = c.properties.lastname || '';
+        foundContactName = (fn + ' ' + ln).trim() || phone;
+        const initials = ((fn[0]||'')+(ln[0]||'')).toUpperCase() || '?';
+        document.getElementById('contactCard').innerHTML = `
+          <div class="contact-card">
+            <div class="contact-avatar">${initials}</div>
+            <div>
+              <div class="contact-name">${foundContactName}</div>
+              <div class="contact-sub">${c.properties.email || phone}</div>
+            </div>
+          </div>`;
+        document.getElementById('contactCard').style.display = 'block';
+        document.getElementById('notFoundMsg').style.display = 'none';
+      } else {
+        document.getElementById('notFoundMsg').style.display = 'block';
+        document.getElementById('contactCard').style.display = 'none';
+      }
+    } catch(e) { hideStatus(); alert('Error searching HubSpot. Check your token.'); }
+  }
+
+  async function logCall() {
+    const token = localStorage.getItem(TOKEN_KEY);
+    const mins = parseInt(document.getElementById('durationMin').value) || 0;
+    const secs = parseInt(document.getElementById('durationSec').value) || 0;
+    const durationMs = (mins * 60 + secs) * 1000;
+    const notes = document.getElementById('callNotes').value.trim();
+    const phone = document.getElementById('phoneInput').value.trim();
+
+    if (!phone) return alert('Enter a phone number.');
+    if (callDisposition === 'CONNECTED' && durationMs === 0) return alert('Enter a call duration.');
+
+    showStatus('loading');
+    try {
+      const dirLabel = callDirection === 'INBOUND' ? '📥 Inbound' : '📤 Outbound';
+      const callRes = await fetch('https://api.hubapi.com/crm/v3/objects/calls', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          properties: {
+            hs_call_title: `${dirLabel} Call — ${dispLabels[callDisposition]}`,
+            hs_call_body: notes || '',
+            hs_call_duration: durationMs,
+            hs_call_status: 'COMPLETED',
+            hs_call_direction: callDirection,
+            hs_call_disposition: callDisposition,
+            hs_timestamp: new Date().toISOString(),
+            hs_call_from_number: callDirection === 'OUTBOUND' ? '' : phone,
+            hs_call_to_number: callDirection === 'OUTBOUND' ? phone : ''
+          }
+        })
+      });
+      const callData = await callRes.json();
+      const callId = callData.id;
+
+      if (foundContactId && callId) {
+        await fetch(`https://api.hubapi.com/crm/v4/objects/calls/${callId}/associations/contacts/${foundContactId}`, {
+          method: 'PUT',
+          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify([{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 194 }])
+        });
+      }
+
+      // Save to local history
+      saveToHistory({
+        id: callId,
+        phone,
+        contactName: foundContactName,
+        direction: callDirection,
+        disposition: callDisposition,
+        durationMs,
+        notes,
+        timestamp: new Date().toISOString()
+      });
+
+      showStatus('success', foundContactName);
+      document.getElementById('phoneInput').value = '';
+      document.getElementById('durationMin').value = '';
+      document.getElementById('durationSec').value = '';
+      document.getElementById('callNotes').value = '';
+      resetContact();
+      setDir('OUTBOUND');
+      setDisp('CONNECTED');
+
+    } catch(e) { showStatus('error'); }
+  }
+
+  function saveToHistory(entry) {
+    let history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    history.unshift(entry);
+    if (history.length > 50) history = history.slice(0, 50);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  }
+
+  function renderRecent() {
+    const list = document.getElementById('recentList');
+    const history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    if (history.length === 0) {
+      list.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div>No calls logged yet.<br>Log your first call to see it here.</div>`;
+      return;
+    }
+    list.innerHTML = history.map(c => {
+      const icon = c.direction === 'INBOUND' ? '📥' : '📤';
+      const name = c.contactName || c.phone;
+      const mins = Math.floor(c.durationMs / 60000);
+      const secs = Math.floor((c.durationMs % 60000) / 1000);
+      const durStr = c.durationMs > 0 ? `${mins}m ${secs}s` : 'No duration';
+      const date = new Date(c.timestamp).toLocaleDateString('en-US', {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+      const dispClass = 'disp-' + (dispColors[c.disposition] || 'other');
+      const dispLabel = dispLabels[c.disposition] || c.disposition;
+      return `<div class="recent-item" onclick="prefillFromHistory('${c.phone}')">
+        <div class="recent-icon">${icon}</div>
+        <div style="flex:1; min-width:0;">
+          <div class="recent-name">${name}</div>
+          <div class="recent-meta">${date} · ${durStr}</div>
+          ${c.notes ? `<div class="recent-meta" style="margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${c.notes}</div>` : ''}
+        </div>
+        <div class="recent-disp ${dispClass}">${dispLabel}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function prefillFromHistory(phone) {
+    switchTab('log');
+    document.getElementById('phoneInput').value = phone;
+    resetContact();
+    lookupContact();
+  }
+
+  function showStatus(state, name) {
+    const box = document.getElementById('statusBox');
+    box.style.display = 'block';
+    if (state === 'searching') {
+      box.innerHTML = `<div class="spinner"></div><div class="status-msg">Searching HubSpot...</div>`;
+    } else if (state === 'loading') {
+      box.innerHTML = `<div class="spinner"></div><div class="status-msg">Logging call...</div>`;
+    } else if (state === 'success') {
+      box.innerHTML = `<div class="status-icon">✅</div><div class="status-title">Call Logged!</div><div class="status-msg">${name ? 'Linked to ' + name : 'Logged without contact link'}</div>`;
+      setTimeout(hideStatus, 3000);
+    } else if (state === 'error') {
+      box.innerHTML = `<div class="status-icon">❌</div><div class="status-title">Something went wrong</div><div class="status-msg">Check your token and try again.</div>`;
+      setTimeout(hideStatus, 3000);
+    }
+  }
+
+  function hideStatus() {
+    document.getElementById('statusBox').style.display = 'none';
+  }
+</script>
+</body>
+</html>
