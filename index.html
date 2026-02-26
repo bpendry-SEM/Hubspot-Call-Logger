@@ -208,6 +208,7 @@
 <script>
   const TOKEN_KEY = 'hs_token';
   const HISTORY_KEY = 'hs_call_history';
+  const HARDCODED_TOKEN = 'pat-na1-926b89a7-df12-4156-9350-45cc3433c353';
   let foundContactId = null;
   let foundContactName = null;
   let callDirection = 'OUTBOUND';
@@ -221,9 +222,11 @@
   const dispLabels = { CONNECTED: '✅ Connected', VOICEMAIL: '📨 Voicemail', NO_ANSWER: '❌ No Answer' };
   const dispTogClass = { CONNECTED: 'green', VOICEMAIL: 'orange', NO_ANSWER: 'red' };
 
+  function getToken() { return HARDCODED_TOKEN; }
+
   window.onload = () => {
     document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric'});
-    if (localStorage.getItem(TOKEN_KEY)) showMain();
+    showMain();
   };
 
   function saveToken() {
@@ -277,7 +280,7 @@
   async function lookupContact() {
     const phone = document.getElementById('phoneInput').value.trim();
     if (!phone) return alert('Enter a phone number first.');
-    const token = localStorage.getItem(TOKEN_KEY);
+    const token = getToken();
     showStatus('searching');
     try {
       const res = await fetch('https://api.hubapi.com/crm/v3/objects/contacts/search', {
@@ -315,7 +318,7 @@
   }
 
   async function logCall() {
-    const token = localStorage.getItem(TOKEN_KEY);
+    const token = getToken();
     const mins = parseInt(document.getElementById('durationMin').value) || 0;
     const secs = parseInt(document.getElementById('durationSec').value) || 0;
     const durationMs = (mins * 60 + secs) * 1000;
